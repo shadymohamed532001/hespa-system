@@ -1404,9 +1404,9 @@ describe('financial operations (e2e)', () => {
         .expect(201);
       expect(cashOut.body.customerTransferAmount).toBe(1000);
       expect(cashOut.body.customerCommission).toBe(10);
-      expect(cashOut.body.providerFee).toBe(2);
-      expect(cashOut.body.creditedAmount).toBe(998);
-      expect(cashOut.body.netCommission).toBe(8);
+      expect(cashOut.body.providerFee).toBe(2.5);
+      expect(cashOut.body.creditedAmount).toBe(997.5);
+      expect(cashOut.body.netCommission).toBe(7.5);
       expect(cashOut.body.treasuryDebit).toBe(990);
       expect(cashOut.body.treasuryBalance).toBe(
         Number((Number(treasuryBefore.balance) - 990).toFixed(2)),
@@ -1420,14 +1420,14 @@ describe('financial operations (e2e)', () => {
       ).toEqual(
         expect.arrayContaining([
           ['treasury', 10],
-          ['account', -2],
+          ['account', -2.5],
         ]),
       );
 
       expect(cashOut.body.customerCashPaid).toBe(
         commissionMethod === 'cash' ? 1000 : 990,
       );
-      expect(cashOut.body.account.commissionBalance).toBe(-2);
+      expect(cashOut.body.account.commissionBalance).toBe(-2.5);
 
       await request(app.getHttpServer())
         .post(`/api/ledger/${cashOut.body.operationEntryId}/reverse`)
@@ -1473,8 +1473,8 @@ describe('financial operations (e2e)', () => {
           commissionBalance: number;
         }>
       ).find((item) => item.id === account.body.id);
-      expect(updated?.balance).toBe(4.04);
-      expect(updated?.commissionBalance).toBe(-5.96);
+      expect(updated?.balance).toBe(3.54);
+      expect(updated?.commissionBalance).toBe(-6.46);
     },
   );
 });

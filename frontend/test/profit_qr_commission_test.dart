@@ -12,19 +12,19 @@ void main() {
     }
     final deducted = profitQrCashOutBreakdown(800)!;
     expect(deducted.cashAmount, 790);
-    expect(deducted.creditedAmount, 798.4);
-    expect(deducted.providerIncomingFee, 1.6);
+    expect(deducted.creditedAmount, 798);
+    expect(deducted.providerIncomingFee, 2);
   });
 
   test(
-    '20000 transfer credits 19960 to QR with the commission in treasury',
+    '20000 transfer credits 19950 to QR with the commission in treasury',
     () {
       for (final cash in [false, true]) {
         final result = profitQrCashOutBreakdown(20000, commissionInCash: cash)!;
         expect(result.customerTransferAmount, 20000);
         expect(result.customerCommission, 200);
-        expect(result.providerIncomingFee, 40);
-        expect(result.creditedAmount, 19960);
+        expect(result.providerIncomingFee, 50);
+        expect(result.creditedAmount, 19950);
         expect(result.cashAmount, cash ? 20000 : 19800);
       }
     },
@@ -44,28 +44,28 @@ void main() {
     final result = profitQrCashOutBreakdown(1000)!;
     expect(result.customerTransferAmount, 1000);
     expect(result.customerCommission, 10);
-    expect(result.providerIncomingFee, 2);
-    expect(result.creditedAmount, 998);
-    expect(result.netCommissionBeforeSettlement, 8);
+    expect(result.providerIncomingFee, 2.5);
+    expect(result.creditedAmount, 997.5);
+    expect(result.netCommissionBeforeSettlement, 7.5);
     expect(result.providerOutgoingFee, 4);
-    expect(result.finalNetCommission, 4);
+    expect(result.finalNetCommission, 3.5);
   });
 
   test('QR rates remain proportional above one thousand', () {
     final result = profitQrCashOutBreakdown(1500)!;
     expect(result.customerTransferAmount, 1500);
-    expect(result.providerIncomingFee, 3);
-    expect(result.creditedAmount, 1497);
-    expect(result.finalNetCommission, 6);
+    expect(result.providerIncomingFee, 3.75);
+    expect(result.creditedAmount, 1496.25);
+    expect(result.finalNetCommission, 5.25);
   });
 
   test('QR rates round to the nearest piaster', () {
     final result = profitQrCashOutBreakdown(1234.56)!;
     expect(result.customerCommission, 12.35);
-    expect(result.providerIncomingFee, 2.47);
+    expect(result.providerIncomingFee, 3.09);
     expect(result.providerOutgoingFee, 4.94);
     expect(result.customerTransferAmount, 1234.56);
-    expect(result.creditedAmount, 1232.09);
-    expect(result.netCommissionBeforeSettlement, 9.88);
+    expect(result.creditedAmount, 1231.47);
+    expect(result.netCommissionBeforeSettlement, 9.26);
   });
 }

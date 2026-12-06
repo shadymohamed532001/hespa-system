@@ -372,7 +372,7 @@ export class AccountsService implements OnModuleInit {
         entityType: 'account',
         entityId: account.id,
         reference: dto.reference ?? null,
-        description: `خصم استقبال مكسب QR ${account.name}: ٢ جنيه لكل ألف`,
+        description: `خصم استقبال مكسب QR ${account.name}: ٢٫٥ جنيه لكل ألف`,
         performedBy: username,
         metadata: { profitQrCashOutEntryId: operation.id },
       });

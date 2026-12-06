@@ -30,9 +30,9 @@ export function profitQrCustomerCommission(amount: number): number {
   return commissionPerThousand(amount, 10);
 }
 
-/** QR cash-out: Maksab deducts 2 EGP per 1,000 of cash requested. */
+/** QR cash-out: Maksab deducts 2.5 EGP per 1,000 of cash requested. */
 export function profitQrIncomingFee(amount: number): number {
-  return commissionPerThousand(amount, 2);
+  return commissionPerThousand(amount, 2.5);
 }
 
 /** QR outgoing payments: Maksab deducts 4 EGP per 1,000 sent. */

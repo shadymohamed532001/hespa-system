@@ -30,7 +30,7 @@ ProfitQrCashOutBreakdown? profitQrCashOutBreakdown(
       : cashAmount <= 1000
       ? 10
       : _perThousand(cashAmount, 10);
-  final providerIncomingFee = _perThousand(cashAmount, 2);
+  final providerIncomingFee = _perThousand(cashAmount, 2.5);
   final providerOutgoingFee = _perThousand(cashAmount, 4);
   final customerTransferAmount = _money(cashAmount);
   final creditedAmount = _money(customerTransferAmount - providerIncomingFee);

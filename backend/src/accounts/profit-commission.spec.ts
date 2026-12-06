@@ -73,13 +73,13 @@ describe('regular profit commission', () => {
 
   it('calculates the QR customer and provider rates proportionally', () => {
     expect(profitQrCustomerCommission(1000)).toBe(10);
-    expect(profitQrIncomingFee(1000)).toBe(2);
+    expect(profitQrIncomingFee(1000)).toBe(2.5);
     expect(profitQrOutgoingFee(1000)).toBe(4);
     expect(profitQrCustomerCommission(1500)).toBe(15);
-    expect(profitQrIncomingFee(1500)).toBe(3);
+    expect(profitQrIncomingFee(1500)).toBe(3.75);
     expect(profitQrOutgoingFee(1500)).toBe(6);
     expect(profitQrCustomerCommission(1234.56)).toBe(12.35);
-    expect(profitQrIncomingFee(1234.56)).toBe(2.47);
+    expect(profitQrIncomingFee(1234.56)).toBe(3.09);
     expect(profitQrOutgoingFee(1234.56)).toBe(4.94);
   });
 
