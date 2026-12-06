@@ -174,12 +174,18 @@ class _WalletsPageState extends State<WalletsPage> {
                       MetricCard(
                         label: 'الحد اليومي للشحن',
                         value: '60,000 ج.م',
-                        note: tr(ar: 'لكل محفظة', en: 'Per wallet'),
+                        note: tr(
+                          ar: 'لكل محفظة، ما عدا «بدون حد»',
+                          en: 'Per wallet, except unlimited',
+                        ),
                       ),
                       MetricCard(
                         label: 'الحد الشهري للشحن',
                         value: '200,000 ج.م',
-                        note: tr(ar: 'لكل محفظة', en: 'Per wallet'),
+                        note: tr(
+                          ar: 'لكل محفظة، ما عدا «بدون حد»',
+                          en: 'Per wallet, except unlimited',
+                        ),
                       ),
                     ],
                   );
@@ -207,6 +213,7 @@ class _WalletsPageState extends State<WalletsPage> {
     final ownerName = TextEditingController();
     final opening = TextEditingController(text: '0');
     var type = 'vodafone_cash';
+    var unlimited = false;
     final ok = await showHesbaModal<bool>(
       context: context,
       maxWidth: 540,
@@ -268,6 +275,17 @@ class _WalletsPageState extends State<WalletsPage> {
                   decoration: const InputDecoration(),
                 ),
               ),
+              if (widget.session.isAdmin) ...[
+                const SizedBox(height: 18),
+                SwitchListTile(
+                  title: const Text('بدون حد للسحب والإيداع'),
+                  subtitle: const Text(
+                    'لحساب بنكي زي InstaPay صاحب المحل: مفيش حد يومي ٦٠٬٠٠٠ ولا شهري ٢٠٠٬٠٠٠، ومفيش تنبيه «غيّر المحفظة».',
+                  ),
+                  value: unlimited,
+                  onChanged: (value) => setLocal(() => unlimited = value),
+                ),
+              ],
             ],
           ),
         ),
@@ -296,6 +314,7 @@ class _WalletsPageState extends State<WalletsPage> {
         'ownerName': ownerName.text.trim(),
         'type': type,
         'openingBalance': parseNum(opening.text.trim()) ?? 0,
+        if (unlimited) 'unlimited': true,
       }),
       'تمت إضافة المحفظة بنجاح',
     );
@@ -311,7 +330,8 @@ class _WalletsPageState extends State<WalletsPage> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => HesbaModalCard(
           title: tr(ar: 'شحن محفظة', en: 'Wallet top-up'),
-          subtitle: 'الحد اليومي 60,000 والشهري 200,000 ج.م لكل محفظة.',
+          subtitle:
+              'الحد اليومي 60,000 والشهري 200,000 ج.م لكل محفظة، ما عدا المحافظ «بدون حد».',
           actions: HesbaModalActions(
             primaryLabel: tr(ar: 'إضافة الرصيد', en: 'Add balance'),
             onPrimary: () => Navigator.pop(ctx, true),
@@ -505,12 +525,13 @@ class _WalletsPageState extends State<WalletsPage> {
         widget.session.can(AppPermissions.manageAssets) &&
         balance == 0 &&
         commission == 0;
+    final unlimited = _isUnlimited(wallet);
     final result = await showHesbaModal<_WalletAction>(
       context: context,
       builder: (ctx) => HesbaModalCard(
         title: 'إدارة ${wallet['name']}',
         subtitle:
-            '${_walletType('${wallet['type']}')} · باسم ${_ownerName(wallet)} · الرصيد ${money(balance)}',
+            '${_walletType('${wallet['type']}')} · باسم ${_ownerName(wallet)} · الرصيد ${money(balance)}${unlimited ? ' · بدون حد' : ''}',
         footer: Text(
           widget.session.isAdmin
               ? 'الحذف النهائي متاح فقط عندما يكون الرصيد والعمولة صفرًا ولا توجد حركات مرتبطة بالمحفظة.'
@@ -533,6 +554,21 @@ class _WalletsPageState extends State<WalletsPage> {
                 active ? 'إيقاف وإخفاء المحفظة' : 'إعادة تفعيل المحفظة',
               ),
             ),
+            if (widget.session.isAdmin) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(
+                  ctx,
+                  unlimited ? _WalletAction.limit : _WalletAction.unlimit,
+                ),
+                icon: Icon(unlimited ? Icons.speed : Icons.all_inclusive),
+                label: Text(
+                  unlimited
+                      ? 'رجّع الحد اليومي والشهري'
+                      : 'خليها بدون حد (حساب بنكي)',
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: !canDelete
@@ -599,6 +635,17 @@ class _WalletsPageState extends State<WalletsPage> {
           ),
           'تم إيقاف المحفظة',
         );
+      case _WalletAction.unlimit:
+      case _WalletAction.limit:
+        await _action(
+          () => widget.session.api.patch(
+            ApiEndpoints.walletLimits('${wallet['id']}'),
+            {'unlimited': result == _WalletAction.unlimit},
+          ),
+          result == _WalletAction.unlimit
+              ? 'المحفظة بقت بدون حد'
+              : 'رجع الحد اليومي والشهري للمحفظة',
+        );
       case _WalletAction.delete:
         await _action(
           () =>
@@ -658,7 +705,7 @@ class _WalletOperationFields extends StatelessWidget {
               DropdownMenuItem(
                 value: '${wallet['id']}',
                 child: Text(
-                  '${_monthlyWalletWarning(wallet) ? 'تحذير · ' : ''}${_walletType('${wallet['type']}')} — ${wallet['name']} — ${_ownerName(wallet)} — ${money(wallet['balance'])}',
+                  '${_monthlyWalletWarning(wallet) ? 'تحذير · ' : ''}${_walletType('${wallet['type']}')} — ${wallet['name']} — ${_ownerName(wallet)} — ${money(wallet['balance'])}${_isUnlimited(wallet) ? ' — بدون حد' : ''}',
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: _monthlyWalletWarning(wallet)
@@ -784,6 +831,13 @@ class _WalletsTable extends StatelessWidget {
                             '${raw['name']}',
                             style: HesbaText.tableEmphasis,
                           ),
+                          if (_isUnlimited(raw)) ...[
+                            const SizedBox(width: 8),
+                            const SoftBadge(
+                              label: 'بدون حد',
+                              tone: SoftBadgeTone.info,
+                            ),
+                          ],
                           if (_monthlyWalletWarning(raw)) ...[
                             const SizedBox(width: 8),
                             const Icon(
@@ -815,7 +869,7 @@ class _WalletsTable extends StatelessWidget {
                     ),
                     DataCell(
                       Text(
-                        '${money(raw['dailyTopUp'])} / 60,000',
+                        '${money(raw['dailyTopUp'])} / ${_isUnlimited(raw) ? 'بدون حد' : '60,000'}',
                         style: HesbaText.tableCell.copyWith(
                           color: _dailyWalletNotice(raw)
                               ? HesbaColors.warning
@@ -825,7 +879,7 @@ class _WalletsTable extends StatelessWidget {
                     ),
                     DataCell(
                       Text(
-                        '${money(raw['monthlyTopUp'])} / 200,000',
+                        '${money(raw['monthlyTopUp'])} / ${_isUnlimited(raw) ? 'بدون حد' : '200,000'}',
                         style: HesbaText.tableCell.copyWith(
                           color: _monthlyWalletWarning(raw)
                               ? HesbaColors.red
@@ -871,13 +925,18 @@ const _walletMonthlyWarning = 200000;
 
 num _walletAmount(dynamic raw, String key) => num.tryParse('${raw[key]}') ?? 0;
 
+/// The owner's bank InstaPay (or any wallet the admin frees) has no limits.
+bool _isUnlimited(dynamic raw) => raw is Map && raw['unlimited'] == true;
+
 bool _dailyWalletNotice(dynamic raw) =>
+    !_isUnlimited(raw) &&
     _walletAmount(raw, 'dailyTopUp') >= _walletDailyNotice;
 
 bool _monthlyWalletWarning(dynamic raw) =>
+    !_isUnlimited(raw) &&
     _walletAmount(raw, 'monthlyTopUp') >= _walletMonthlyWarning;
 
-enum _WalletAction { activate, deactivate, delete }
+enum _WalletAction { activate, deactivate, unlimit, limit, delete }
 
 class _WalletMovements extends StatelessWidget {
   const _WalletMovements({

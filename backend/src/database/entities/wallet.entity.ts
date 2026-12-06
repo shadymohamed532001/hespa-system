@@ -39,6 +39,13 @@ export class Wallet {
   })
   active: boolean;
 
+  /** No daily/monthly incoming limit (e.g. the owner's bank InstaPay account). */
+  @Column({
+    type: 'boolean',
+    default: false,
+  })
+  unlimited: boolean;
+
   @Column({
     name: 'opening_balance',
     type: 'numeric',

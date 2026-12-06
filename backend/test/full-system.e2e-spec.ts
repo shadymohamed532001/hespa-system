@@ -175,6 +175,7 @@ describe.sequential('full system lifecycle (e2e)', () => {
       'ShopDebts1790087699439',
       'RetireRegularProfit1790087699440',
       'FawryDailyWithdrawLimit1790087699441',
+      'UnlimitedWallets1790087699443',
     ]);
   });
 
@@ -1677,5 +1678,86 @@ describe.sequential('full system lifecycle (e2e)', () => {
       daily_top_up: '1000.00',
       monthly_top_up: '199999.00',
     });
+  });
+
+  it('lets only an admin mark a wallet unlimited, which then skips both incoming limits', async () => {
+    const username = `assets-${randomUUID().slice(0, 8)}`;
+    await request(app.getHttpServer())
+      .post('/api/users')
+      .set(mutation(adminToken, 'unlimited-assets-user'))
+      .send({
+        username,
+        password: 'AssetsManagerPassword123!',
+        displayName: 'مدير أصول',
+        role: 'employee',
+        permissions: ['view_balances', 'manage_assets', 'top_up_assets'],
+      })
+      .expect(201);
+    const { AuthService } = await import('../src/auth/auth.service.js');
+    const { LoginPortal } = await import('../src/auth/dto/login.dto.js');
+    const employeeToken = (
+      await app.get(AuthService).login({
+        username,
+        password: 'AssetsManagerPassword123!',
+        portal: LoginPortal.EMPLOYEE,
+      })
+    ).accessToken;
+
+    const name = `InstaPay بنكي ${randomUUID()}`;
+    await request(app.getHttpServer())
+      .post('/api/wallets')
+      .set(mutation(employeeToken, 'unlimited-by-employee'))
+      .send({ name, ownerName: 'صاحب المحل', type: 'instapay', unlimited: true })
+      .expect(403);
+    const wallet = await request(app.getHttpServer())
+      .post('/api/wallets')
+      .set(mutation(adminToken, 'unlimited-by-admin'))
+      .send({ name, ownerName: 'صاحب المحل', type: 'instapay', unlimited: true })
+      .expect(201);
+    expect(wallet.body.unlimited).toBe(true);
+
+    // 70k in one top-up and 250k in the month: both above the normal limits.
+    for (const [key, amount] of [
+      ['unlimited-top-up-1', 70_000],
+      ['unlimited-top-up-2', 180_000],
+    ] as const) {
+      await request(app.getHttpServer())
+        .post(`/api/wallets/${wallet.body.id}/top-up`)
+        .set(mutation(adminToken, key))
+        .send({ amount })
+        .expect(201);
+    }
+    const [row] = (await dataSource.query(
+      'SELECT balance, daily_top_up, monthly_top_up FROM wallets WHERE id = $1',
+      [wallet.body.id],
+    )) as Array<Record<string, string>>;
+    expect(row).toMatchObject({
+      balance: '250000.00',
+      daily_top_up: '250000.00',
+      monthly_top_up: '250000.00',
+    });
+    const notices = (await dataSource.query(
+      'SELECT id FROM notifications WHERE dedupe_key LIKE $1',
+      [`wallet-daily-50k:${wallet.body.id}:%`],
+    )) as unknown[];
+    expect(notices).toHaveLength(0);
+
+    await request(app.getHttpServer())
+      .patch(`/api/wallets/${wallet.body.id}/limits`)
+      .set(mutation(employeeToken, 'limits-by-employee'))
+      .send({ unlimited: false })
+      .expect(403);
+    await request(app.getHttpServer())
+      .patch(`/api/wallets/${wallet.body.id}/limits`)
+      .set(mutation(adminToken, 'limits-by-admin'))
+      .send({ unlimited: false })
+      .expect(200)
+      .expect(({ body }) => expect(body.unlimited).toBe(false));
+    await request(app.getHttpServer())
+      .post(`/api/wallets/${wallet.body.id}/top-up`)
+      .set(mutation(adminToken, 'limited-again-top-up'))
+      .send({ amount: 1 })
+      .expect(400)
+      .expect(({ body }) => expect(body.limit).toBe(60_000));
   });
 });

@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsIn,
   IsNumber,
   IsOptional,
@@ -35,4 +36,9 @@ export class CreateWalletDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   openingBalance = 0;
+
+  /** Admin only: skip the 60k daily / 200k monthly incoming limits. */
+  @IsOptional()
+  @IsBoolean()
+  unlimited = false;
 }

@@ -58,6 +58,7 @@ abstract final class ApiEndpoints {
   static String walletCustomerOperation(String id) =>
       '$wallets/$id/customer-operation';
   static String walletStatus(String id) => '$wallets/$id/status';
+  static String walletLimits(String id) => '$wallets/$id/limits';
 
   // Machines
   static const String machines = '/machines';

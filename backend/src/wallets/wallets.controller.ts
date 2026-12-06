@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   ParseBoolPipe,
@@ -12,15 +13,20 @@ import {
 } from '@nestjs/common';
 import { RequirePermissions } from '../common/decorators/permissions.decorator.js';
 import { Idempotent } from '../common/decorators/idempotent.decorator.js';
-import { AppPermission } from '../database/enums.js';
+import { Roles } from '../common/decorators/roles.decorator.js';
+import { msg } from '../common/i18n/locale-context.js';
+import { AppPermission, UserRole } from '../database/enums.js';
 import { UsersService } from '../users/users.service.js';
 import { CreateWalletDto } from './dto/create-wallet.dto.js';
 import { CustomerWalletOperationDto } from './dto/customer-wallet-operation.dto.js';
+import { SetWalletLimitsDto } from './dto/set-wallet-limits.dto.js';
 import { TopUpWalletDto } from './dto/top-up-wallet.dto.js';
 import { UseWalletDto } from './dto/use-wallet.dto.js';
 import { WalletsService } from './wallets.service.js';
 
-type UserRequest = { user: { userId: string; username: string } };
+type UserRequest = {
+  user: { userId: string; username: string; role?: UserRole };
+};
 
 @Controller('wallets')
 @RequirePermissions(AppPermission.VIEW_BALANCES)
@@ -42,6 +48,14 @@ export class WalletsController {
   @Idempotent()
   @Post()
   create(@Body() dto: CreateWalletDto, @Request() request: UserRequest) {
+    // Removing the limits is the owner's decision, not an asset manager's.
+    if (dto.unlimited && request.user.role !== UserRole.ADMIN)
+      throw new ForbiddenException(
+        msg({
+          ar: 'إلغاء حد المحفظة متاح للمدير فقط',
+          en: 'Only an admin can remove wallet limits',
+        }),
+      );
     return this.wallets.create(dto, request.user.username);
   }
 
@@ -85,6 +99,13 @@ export class WalletsController {
     @Request() request: UserRequest,
   ) {
     return this.wallets.customerOperation(id, dto, request.user.username);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Idempotent()
+  @Patch(':id/limits')
+  setLimits(@Param('id') id: string, @Body() dto: SetWalletLimitsDto) {
+    return this.wallets.setUnlimited(id, dto.unlimited);
   }
 
   @RequirePermissions(AppPermission.MANAGE_ASSETS)

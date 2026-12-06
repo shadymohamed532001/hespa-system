@@ -41,6 +41,12 @@ export function addWalletPeriodUsage(
   const monthlyAfter = Number(
     (Number(wallet.monthlyTopUp) + amount).toFixed(2),
   );
+  if (wallet.unlimited) {
+    // Counters still move so the table and reversals stay consistent.
+    wallet.dailyTopUp = dailyAfter;
+    wallet.monthlyTopUp = monthlyAfter;
+    return { crossedDailyNotice: false };
+  }
   if (dailyAfter > WALLET_DAILY_TOP_UP_LIMIT) {
     throw new BadRequestException({
       message: msg({
@@ -166,6 +172,7 @@ export class WalletsService implements OnModuleInit {
           name,
           ownerName,
           type: dto.type,
+          unlimited: dto.unlimited ?? false,
           openingBalance: dto.openingBalance,
           balance: dto.openingBalance,
         }),
@@ -387,6 +394,16 @@ export class WalletsService implements OnModuleInit {
     }
     const { crossedDailyNotice: _crossed, ...response } = result;
     return response;
+  }
+
+  async setUnlimited(id: string, unlimited: boolean) {
+    const wallet = await this.wallets.findOne({ where: { id } });
+    if (!wallet)
+      throw new NotFoundException(
+        msg({ ar: 'المحفظة غير موجودة', en: 'Wallet not found' }),
+      );
+    wallet.unlimited = unlimited;
+    return this.wallets.save(wallet);
   }
 
   async setActive(id: string, active: boolean) {

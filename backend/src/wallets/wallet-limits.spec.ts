@@ -58,6 +58,23 @@ describe('wallet incoming limits', () => {
     expect(wallet.balance).toBe(101);
   });
 
+  it('lets an unlimited wallet pass both limits, still counting and without the 50k notice', () => {
+    const wallet = walletWithUsage(59_999, 199_999);
+    wallet.unlimited = true;
+    expect(recordWalletIncoming(wallet, 250_000)).toEqual({
+      crossedDailyNotice: false,
+    });
+    expect(wallet.dailyTopUp).toBe(309_999);
+    expect(wallet.monthlyTopUp).toBe(449_999);
+    expect(wallet.balance).toBe(250_100);
+  });
+
+  it('enforces the limits again once a wallet is no longer unlimited', () => {
+    const wallet = walletWithUsage(70_000, 70_000);
+    wallet.unlimited = false;
+    expect(() => addWalletPeriodUsage(wallet, 1)).toThrow();
+  });
+
   it('stores the incoming balance in cents', () => {
     const wallet = walletWithUsage(0, 0);
     wallet.balance = 0.1;
