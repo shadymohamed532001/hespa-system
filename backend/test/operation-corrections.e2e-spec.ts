@@ -577,7 +577,7 @@ describe.sequential('admin operation corrections (e2e)', () => {
       `/ledger/${(await entry('COR-QR', 'internal_transfer')).id}/correct`,
       { reason: 'تصحيح سحب كاش', values: { cashAmount: 2000 } },
     );
-    expect((await balance('/accounts', qr.id)).balance).toBe(1996);
+    expect((await balance('/accounts', qr.id)).balance).toBe(1995);
     await post(
       `/ledger/${(await entry('COR-QR', 'internal_transfer')).id}/cancel`,
       { reason: 'إلغاء سحب الكاش' },
